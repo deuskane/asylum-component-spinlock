@@ -286,16 +286,16 @@ Checks counted as the `=> OK` lines of the log, for each value of `OWNER_ID`:
 | Target | Toplevel | Description |
 |--------|----------|-------------|
 | `default` | `sbi_spinlock` | HDL fileset + CSR generation (not a simulation) |
-| `sim_spinlock` | `tb_spinlock` | Reference configuration (`OWNER_ID = false`): build and elaboration only (`TESTS_LIST` empty), base of the scenario targets |
+| `_sim_spinlock` | `tb_spinlock` | Reference configuration (`OWNER_ID = false`): build and elaboration only (`TESTS_LIST` empty, no check), base of the scenario targets |
 | `sim_spinlock_<name>` | `tb_spinlock` | One target per scenario, `OWNER_ID = false`: `sim_spinlock_reset_values`, `_acquire_release`, `_independent`, `_write_values`, `_async_reset` (52 checks in all) |
 | `sim_spinlock_owner` | `tb_spinlock` | `OWNER_ID = true`, every scenario (83 checks) |
 | `lint_ghdl` | `asylum.sbi_spinlock_wrapper` | GHDL `-Wall` analysis and elaboration of [syn/sbi_spinlock_wrapper.vhd](syn/sbi_spinlock_wrapper.vhd) (`sbi_spinlock` with flat SBI ports) |
 | `lint_ghdl_synth_<config>` | `asylum.sbi_spinlock_wrapper` | `ghdl --synth` check (no latch, synthesizable) for 2 configurations: `default`, `owner` (`OWNER_ID = true`) |
 | `syn_<config>` | `asylum.sbi_spinlock_wrapper` | Synthesis with Yosys, Artix-7 and sky130 (see [Resources](#resources)), same 2 configurations as `lint_ghdl_synth_<config>`: `syn_default`, `syn_owner` |
 
-The reference configuration of the testbench has a build-only base target and one target per scenario: one CI job per scenario, a failure is isolated. The other configuration has one target that runs its whole list: the `TEST <i>/<N>` header names a failing scenario. FuseSoC replaces the `parameters` list of an inherited target, so each target repeats the generics of its configuration.
+The reference configuration of the testbench has a build-only base target (`_sim_spinlock`) and one target per scenario: one CI job per scenario, a failure is isolated. The other configuration has one target that runs its whole list: the `TEST <i>/<N>` header names a failing scenario. FuseSoC replaces the `parameters` list of an inherited target, so each target repeats the generics of its configuration.
 
-Every `sim_*`, `lint_*` and `syn_*` target is a job of the [GitHub CI](https://github.com/deuskane/asylum-system-spinlock/actions/workflows/ci.yml), run in the [asylum-env](https://github.com/deuskane/asylum-ci) image (GHDL, FuseSoC, UVVM, Yosys). The `sim`, `lint` and `syn` badges count the passed and failed targets of the last run on `main`.
+Every `sim_*`, `lint_*` and `syn_*` target is a job of the [GitHub CI](https://github.com/deuskane/asylum-system-spinlock/actions/workflows/ci.yml), run in the [asylum-env](https://github.com/deuskane/asylum-ci) image (GHDL, FuseSoC, UVVM, Yosys). The `sim`, `lint` and `syn` badges count the passed and failed targets of the last run on `main`. Build-only targets start with `_`: they are not in the CI nor in `make nonreg_sim`, run them with `make _sim_<name>`.
 
 ### How to Run
 
@@ -313,8 +313,8 @@ make nonreg_syn                  # every syn_* target (Yosys, figures of Resourc
 To run a list of scenarios, build the testbench once, then run the list without recompiling with FuseSoC (same `--build-root` and `--no-export` as the Makefile, so that the build of the target is reused; any generic of the target can be overridden after the VLNV):
 
 ```bash
-make sim_spinlock                # build and elaboration (TESTS_LIST empty)
-fusesoc --cores-root . run --build-root build --no-export --run --target sim_spinlock asylum:system:spinlock:1.0.2 --TESTS_LIST=acquire_release,async_reset --OWNER_ID=true
+make _sim_spinlock               # build and elaboration (TESTS_LIST empty)
+fusesoc --cores-root . run --build-root build --no-export --run --target _sim_spinlock asylum:system:spinlock:1.0.2 --TESTS_LIST=acquire_release,async_reset --OWNER_ID=true
 ```
 
 To add a scenario: a `tb_spinlock_<name>_pkg` with its procedure `run` in [sim/spinlock](sim/spinlock) and in the `sim` fileset, its name in `C_TESTS` and its case in `run_test` of `tb_spinlock_tests_pkg`, a `sim_spinlock_<name>` target and the name in the `TESTS_LIST` of `sim_spinlock_owner` in [spinlock.core](spinlock.core), then `make mk/targets.txt` and `make ci_generate`.
